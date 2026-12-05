@@ -1,4 +1,4 @@
-name: Build FitStep Boost APK
+name: Build FitStep Boost Signed Release APK
 
 on:
   workflow_dispatch:
@@ -25,13 +25,27 @@ jobs:
         with:
           gradle-version: 8.2
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore app/fitstep-release.jks \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias fitstep_key \
+            -storepass FitStep@2026 \
+            -keypass FitStep@2026 \
+            -dname "CN=FitStep Boost, OU=Mobile, O=FitStep, L=Delhi, ST=Delhi, C=IN"
+
+      - name: Build Signed Release APK
+        run: gradle assembleRelease --stacktrace
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
 
-      - name: Upload APK
+      - name: Upload Signed APK and Keystore
         uses: actions/upload-artifact@v4
         with:
-          name: FitStep-Boost-App
-          path: app/build/outputs/apk/debug/*.apk
+          name: FitStep-Boost-v3.0-Signed-Release
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/fitstep-release.jks
