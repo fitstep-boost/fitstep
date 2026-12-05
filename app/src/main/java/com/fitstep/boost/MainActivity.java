@@ -3,6 +3,8 @@ package com.fitstep.boost;
 import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.os.Message;
+import android.util.DisplayMetrics;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
@@ -98,7 +100,7 @@ public class MainActivity extends AppCompatActivity {
         mStartAppInterstitialAd = new StartAppAd(this);
         loadStartIoRewardedAd();
 
-        // 3. Setup Sticky Banner Slot with Fallback
+        // 3. Setup Sticky Adaptive Banner Slot with Fallback
         setupStickyBannerSlot();
 
         // WebView Configuration
@@ -146,7 +148,20 @@ public class MainActivity extends AppCompatActivity {
         mainWebView.loadUrl(HOSTED_WEB_URL);
     }
 
-    // --- Banner Slot with Fallback ---
+    // --- Calculate Adaptive Banner Size ---
+    private AdSize getAdaptiveBannerSize() {
+        Display display = getWindowManager().getDefaultDisplay();
+        DisplayMetrics outMetrics = new DisplayMetrics();
+        display.getMetrics(outMetrics);
+
+        float widthPixels = outMetrics.widthPixels;
+        float density = outMetrics.density;
+        int adWidth = (int) (widthPixels / density);
+
+        return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this, adWidth);
+    }
+
+    // --- Sticky Adaptive Banner Slot with Fallback ---
     private void setupStickyBannerSlot() {
         bannerContainer = new FrameLayout(this);
         FrameLayout.LayoutParams containerParams = new FrameLayout.LayoutParams(
@@ -162,10 +177,10 @@ public class MainActivity extends AppCompatActivity {
     private void loadAdMobBannerWithFallback() {
         adMobBannerView = new AdView(this);
         adMobBannerView.setAdUnitId(ADMOB_BANNER_ID);
-        adMobBannerView.setAdSize(AdSize.BANNER);
+        adMobBannerView.setAdSize(getAdaptiveBannerSize());
 
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         params.gravity = Gravity.CENTER_HORIZONTAL;
         adMobBannerView.setLayoutParams(params);
@@ -191,13 +206,14 @@ public class MainActivity extends AppCompatActivity {
         bannerContainer.removeAllViews();
         startIoBannerView = new Banner(this);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         params.gravity = Gravity.CENTER_HORIZONTAL;
         startIoBannerView.setLayoutParams(params);
         bannerContainer.addView(startIoBannerView);
     }
-        // --- Rewarded Ad Methods (AdMob Primary) ---
+
+    // --- Rewarded Ad Methods (AdMob Primary) ---
     private void loadAdMobRewardedAd() {
         if (mAdMobRewardedAd != null || isAdMobLoading) return;
         isAdMobLoading = true;
@@ -397,11 +413,11 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // --- JavaScript Interface Bridge (Version 2.0 Identifier) ---
+    // --- JavaScript Interface Bridge (Version 3.0 Identifier) ---
     public class WebAppInterface {
         @JavascriptInterface
         public String getNativeVersion() {
-            return "2.0"; // यह नए ऐप का वर्जन रिपोर्ट करेगा
+            return "3.0";
         }
 
         @JavascriptInterface
