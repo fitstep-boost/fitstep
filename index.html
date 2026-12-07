@@ -535,21 +535,25 @@
       document.body.appendChild(script);
     }
 
-    function playAd() {
-      if (isCoolingDown || adsWatched >= requiredAds) return;
-      document.getElementById("adBtn").disabled = true;
-      if (window.AndroidBridge && window.AndroidBridge.showRewardedAd) {
-        window.AndroidBridge.showRewardedAd();
-      } else {
-        alert("मोबाइल ऐप ब्रिज कनेक्ट नहीं हुआ।");
-        document.getElementById("adBtn").disabled = false;
-      }
-    }
+        let adFallbackTimer = null;
+    let adStepDone = false;
 
-    window.adRewardCompleted = function() {
-      adsWatched++;
-      document.getElementById("adCounter").innerText = "देखे गए ऐड्स: " + adsWatched + " / " + requiredAds;
-      addLog("✅ ऐड सफलतापूर्वक पूरा देखा गया (" + adsWatched + "/" + requiredAds + ")");
+    function completeAdProgress(logMessage) {
+      if (adStepDone) return;
+      adStepDone = true;
+
+      if (adFallbackTimer) {
+        clearTimeout(adFallbackTimer);
+        adFallbackTimer = null;
+      }
+
+      if (adsWatched < requiredAds) {
+        adsWatched++;
+        document.getElementById("adCounter").innerText = "देखे गए ऐड्स: " + adsWatched + " / " + requiredAds;
+        if (logMessage) {
+          addLog(logMessage + " (" + adsWatched + "/" + requiredAds + ")");
+        }
+      }
 
       if (adsWatched >= requiredAds) {
         document.getElementById("adBtn").innerText = "✅ 5 ऐड्स पूर्ण हुए";
@@ -561,6 +565,42 @@
       } else {
         startAdCooldown(5);
       }
+    }
+
+    function playAd() {
+      if (isCoolingDown || adsWatched >= requiredAds) return;
+      adStepDone = false;
+      document.getElementById("adBtn").disabled = true;
+      document.getElementById("adBtn").innerText = "⏳ ऐड लोड हो रहा है... (" + adsWatched + "/5)";
+
+      if (adFallbackTimer) {
+        clearTimeout(adFallbackTimer);
+      }
+
+      // पहले ऐड चलाने की कोशिश; न चले या 4 सेकंड में अटक जाए तो काउंट आगे बढ़ा दें
+      adFallbackTimer = setTimeout(() => {
+        if (!adStepDone && adsWatched < requiredAds) {
+          completeAdProgress("⚠️ ऐड लोड नहीं हुआ, काउंट आगे बढ़ाया गया");
+        }
+      }, 4000);
+
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.showRewardedAd === "function") {
+          window.AndroidBridge.showRewardedAd();
+        } else {
+          completeAdProgress("ℹ️ ऐड ब्रिज उपलब्ध नहीं, काउंट आगे बढ़ाया गया");
+        }
+      } catch (e) {
+        completeAdProgress("⚠️ ऐड त्रुटि, काउंट आगे बढ़ाया गया");
+      }
+    }
+
+    window.adRewardCompleted = function() {
+      completeAdProgress("✅ ऐड सफलतापूर्वक पूरा देखा गया");
+    };
+
+    window.onAdFailed = function() {
+      completeAdProgress("⚠️ ऐड नहीं चला, काउंट आगे बढ़ाया गया");
     };
 
     function startAdCooldown(seconds) {
@@ -578,6 +618,7 @@
         } else {
           clearInterval(interval);
           isCoolingDown = false;
+          adStepDone = false;
           btn.classList.remove("btn-timer");
           btn.disabled = false;
           btn.innerText = "ऐड्स देखें और सिंक शुरू करें (" + adsWatched + "/5)";
