@@ -567,40 +567,32 @@
       }
     }
 
-    function playAd() {
+        function playAd() {
       if (isCoolingDown || adsWatched >= requiredAds) return;
-      adStepDone = false;
       document.getElementById("adBtn").disabled = true;
-      document.getElementById("adBtn").innerText = "⏳ ऐड लोड हो रहा है... (" + adsWatched + "/5)";
-
-      if (adFallbackTimer) {
-        clearTimeout(adFallbackTimer);
-      }
-
-      // पहले ऐड चलाने की कोशिश; न चले या 4 सेकंड में अटक जाए तो काउंट आगे बढ़ा दें
-      adFallbackTimer = setTimeout(() => {
-        if (!adStepDone && adsWatched < requiredAds) {
-          completeAdProgress("⚠️ ऐड लोड नहीं हुआ, काउंट आगे बढ़ाया गया");
-        }
-      }, 4000);
-
-      try {
-        if (window.AndroidBridge && typeof window.AndroidBridge.showRewardedAd === "function") {
-          window.AndroidBridge.showRewardedAd();
-        } else {
-          completeAdProgress("ℹ️ ऐड ब्रिज उपलब्ध नहीं, काउंट आगे बढ़ाया गया");
-        }
-      } catch (e) {
-        completeAdProgress("⚠️ ऐड त्रुटि, काउंट आगे बढ़ाया गया");
+      if (window.AndroidBridge && window.AndroidBridge.showRewardedAd) {
+        window.AndroidBridge.showRewardedAd();
+      } else {
+        alert("मोबाइल ऐप ब्रिज कनेक्ट नहीं हुआ।");
+        document.getElementById("adBtn").disabled = false;
       }
     }
 
     window.adRewardCompleted = function() {
-      completeAdProgress("✅ ऐड सफलतापूर्वक पूरा देखा गया");
-    };
+      adsWatched++;
+      document.getElementById("adCounter").innerText = "देखे गए ऐड्स: " + adsWatched + " / " + requiredAds;
+      addLog("✅ ऐड सफलतापूर्वक पूरा देखा गया (" + adsWatched + "/" + requiredAds + ")");
 
-    window.onAdFailed = function() {
-      completeAdProgress("⚠️ ऐड नहीं चला, काउंट आगे बढ़ाया गया");
+      if (adsWatched >= requiredAds) {
+        document.getElementById("adBtn").innerText = "✅ 5 ऐड्स पूर्ण हुए";
+        document.getElementById("adBtn").disabled = true;
+        const syncBtn = document.getElementById("syncBtn");
+        syncBtn.disabled = false;
+        syncBtn.classList.add("active");
+        addLog("🎉 5 ऐड्स पूरे हो गए! अब 'स्टेप्स सिंक करें' बटन दबाएँ।");
+      } else {
+        startAdCooldown(5);
+      }
     };
 
     function startAdCooldown(seconds) {
@@ -618,13 +610,13 @@
         } else {
           clearInterval(interval);
           isCoolingDown = false;
-          adStepDone = false;
           btn.classList.remove("btn-timer");
           btn.disabled = false;
           btn.innerText = "ऐड्स देखें और सिंक शुरू करें (" + adsWatched + "/5)";
         }
       }, 1000);
     }
+
           function getDynamicWalkTitle(hour) {
       if (hour >= 4 && hour < 12) {
         return "Morning walk";
