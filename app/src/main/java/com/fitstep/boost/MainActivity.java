@@ -281,7 +281,7 @@ public class MainActivity extends AppCompatActivity {
             mStartAppRewardedAd = new StartAppAd(this);
         }
 
-        mStartAppRewardedAd.loadAd(StartAppAd.AdMode.REWARDED, new AdEventListener() {
+        mStartAppRewardedAd.loadAd(StartAppAd.AdMode.AUTOMATIC, new AdEventListener() {
             @Override
             public void onReceiveAd(Ad ad) {
                 isStartIoLoading = false;
