@@ -40,12 +40,12 @@ import com.startapp.sdk.adsbase.Ad;
 
 public class MainActivity extends AppCompatActivity {
     private static final String HOSTED_WEB_URL = "https://fitstep-boost.github.io/fitstep/";
-    
+
     // Live AdMob IDs
     private static final String ADMOB_REWARDED_ID = "ca-app-pub-4526276681965606/8548376683";
     private static final String ADMOB_BANNER_ID = "ca-app-pub-4526276681965606/7711212827";
     private static final String ADMOB_INTERSTITIAL_ID = "ca-app-pub-4526276681965606/5621155978";
-    
+
     // Start.io App ID & Production Settings
     private static final String STARTIO_APP_ID = "209703459";
     private static final boolean STARTIO_TEST_MODE = false;
@@ -69,8 +69,7 @@ public class MainActivity extends AppCompatActivity {
     private InterstitialAd mAdMobInterstitialAd;
     private StartAppAd mStartAppInterstitialAd;
     private boolean isInterstitialLoading = false;
-
-    @Override
+        @Override
     @SuppressLint("SetJavaScriptEnabled")
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -147,8 +146,7 @@ public class MainActivity extends AppCompatActivity {
         mainWebView.setWebViewClient(new WebViewClient());
         mainWebView.loadUrl(HOSTED_WEB_URL);
     }
-
-    // --- Calculate Adaptive Banner Size ---
+        // --- Calculate Adaptive Banner Size ---
     private AdSize getAdaptiveBannerSize() {
         Display display = getWindowManager().getDefaultDisplay();
         DisplayMetrics outMetrics = new DisplayMetrics();
@@ -274,8 +272,7 @@ public class MainActivity extends AppCompatActivity {
             triggerStartIoRewardedFallback();
         }
     }
-
-    // --- Start.io Bulletproof Mode (100% Fill Rate) ---
+        // --- Start.io Rewarded Backup ---
     private void loadStartIoRewardedAd() {
         if (isStartIoLoading) return;
         isStartIoLoading = true;
@@ -284,7 +281,7 @@ public class MainActivity extends AppCompatActivity {
             mStartAppRewardedAd = new StartAppAd(this);
         }
 
-        mStartAppRewardedAd.loadAd(StartAppAd.AdMode.AUTOMATIC, new AdEventListener() {
+        mStartAppRewardedAd.loadAd(StartAppAd.AdMode.REWARDED, new AdEventListener() {
             @Override
             public void onReceiveAd(Ad ad) {
                 isStartIoLoading = false;
@@ -310,9 +307,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void triggerStartIoRewardedFallback() {
         if (mStartAppRewardedAd != null && mStartAppRewardedAd.isReady()) {
+            showAdWhenReady = false;
             showStartIoAdNow();
         } else {
             showAdWhenReady = true;
+            isStartIoLoading = false;
             runOnUiThread(() -> {
                 mainWebView.evaluateJavascript("javascript:addLog('⏳ Start.io बैकअप ऐड लोड हो रहा है, कृपया 2-3 सेकंड रुकें...');", null);
             });
@@ -325,22 +324,25 @@ public class MainActivity extends AppCompatActivity {
             mainWebView.evaluateJavascript("javascript:addLog('🔄 Start.io बैकअप ऐड दिखाया जा रहा है...');", null);
         });
 
+        final boolean[] rewardCredited = {false};
+
         mStartAppRewardedAd.setVideoListener(new VideoListener() {
             @Override
             public void onVideoCompleted() {
-                runOnUiThread(() -> {
-                    mainWebView.evaluateJavascript("javascript:window.adRewardCompleted();", null);
-                });
+                if (!rewardCredited[0]) {
+                    rewardCredited[0] = true;
+                    runOnUiThread(() -> {
+                        mainWebView.evaluateJavascript("javascript:window.adRewardCompleted();", null);
+                    });
+                }
             }
         });
 
         mStartAppRewardedAd.showAd(new AdDisplayListener() {
-            private boolean isRewardCredited = false;
-
             @Override
             public void adHidden(Ad ad) {
-                if (!isRewardCredited) {
-                    isRewardCredited = true;
+                if (!rewardCredited[0]) {
+                    rewardCredited[0] = true;
                     runOnUiThread(() -> {
                         mainWebView.evaluateJavascript("javascript:window.adRewardCompleted();", null);
                     });
@@ -412,8 +414,7 @@ public class MainActivity extends AppCompatActivity {
             loadInterstitialAd();
         }
     }
-
-    // --- JavaScript Interface Bridge (Version 3.0 Identifier) ---
+        // --- JavaScript Interface Bridge (Version 3.0 Identifier) ---
     public class WebAppInterface {
         @JavascriptInterface
         public String getNativeVersion() {
@@ -432,6 +433,7 @@ public class MainActivity extends AppCompatActivity {
                     showStartIoAdNow();
                 } else {
                     showAdWhenReady = true;
+                    isStartIoLoading = false;
                     loadAdMobRewardedAd();
                     loadStartIoRewardedAd();
                     mainWebView.evaluateJavascript("javascript:addLog('⏳ ऐड लोड हो रहा है, कृपया प्रतीक्षा करें...');", null);
