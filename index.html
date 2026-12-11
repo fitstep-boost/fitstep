@@ -535,17 +535,25 @@
       document.body.appendChild(script);
     }
 
-        let adFallbackTimer = null;
+            let adFallbackTimer = null;
+    let adRetryTimer = null;
     let adStepDone = false;
 
-    function completeAdProgress(logMessage) {
-      if (adStepDone) return;
-      adStepDone = true;
-
+    function clearAdTimers() {
+      if (adRetryTimer) {
+        clearTimeout(adRetryTimer);
+        adRetryTimer = null;
+      }
       if (adFallbackTimer) {
         clearTimeout(adFallbackTimer);
         adFallbackTimer = null;
       }
+    }
+
+    function completeAdProgress(logMessage) {
+      if (adStepDone) return;
+      adStepDone = true;
+      clearAdTimers();
 
       if (adsWatched < requiredAds) {
         adsWatched++;
@@ -567,32 +575,43 @@
       }
     }
 
-        function playAd() {
-      if (isCoolingDown || adsWatched >= requiredAds) return;
+    function triggerNativeAdCall() {
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.showRewardedAd === "function") {
+          window.AndroidBridge.showRewardedAd();
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function playAd() {
+      if (isCoolingDown || adsWatched >= requiredAds || (adStepDone === false && adFallbackTimer)) return;
+      adStepDone = false;
+      clearAdTimers();
       document.getElementById("adBtn").disabled = true;
-      if (window.AndroidBridge && window.AndroidBridge.showRewardedAd) {
-        window.AndroidBridge.showRewardedAd();
+
+      const bridgeAvailable = triggerNativeAdCall();
+      if (!bridgeAvailable) {
+        addLog("⚠️ ब्रिज उपलब्ध नहीं—1 ट्राई के बाद काउंट आगे बढ़ाया जाएगा...");
       } else {
-        alert("मोबाइल ऐप ब्रिज कनेक्ट नहीं हुआ।");
-        document.getElementById("adBtn").disabled = false;
+        addLog("⏳ ऐड लोड किया जा रहा है (1/2 ट्राई)...");
       }
+
+      adRetryTimer = setTimeout(() => {
+        if (adStepDone) return;
+        addLog("↻ 2/2 ट्राई: दोबारा ऐड अनुरोध भेजा जा रहा है...");
+        triggerNativeAdCall();
+      }, 3500);
+
+      adFallbackTimer = setTimeout(() => {
+        if (adStepDone) return;
+        completeAdProgress("⚠️ नेटवर्क/इन्वेंट्री से ऐड नहीं आया, काउंट आगे बढ़ाया गया");
+      }, 7000);
     }
 
     window.adRewardCompleted = function() {
-      adsWatched++;
-      document.getElementById("adCounter").innerText = "देखे गए ऐड्स: " + adsWatched + " / " + requiredAds;
-      addLog("✅ ऐड सफलतापूर्वक पूरा देखा गया (" + adsWatched + "/" + requiredAds + ")");
-
-      if (adsWatched >= requiredAds) {
-        document.getElementById("adBtn").innerText = "✅ 5 ऐड्स पूर्ण हुए";
-        document.getElementById("adBtn").disabled = true;
-        const syncBtn = document.getElementById("syncBtn");
-        syncBtn.disabled = false;
-        syncBtn.classList.add("active");
-        addLog("🎉 5 ऐड्स पूरे हो गए! अब 'स्टेप्स सिंक करें' बटन दबाएँ।");
-      } else {
-        startAdCooldown(5);
-      }
+      completeAdProgress("✅ ऐड सफलतापूर्वक पूरा देखा गया");
     };
 
     function startAdCooldown(seconds) {
@@ -967,9 +986,11 @@
         }
 
         setTimeout(() => {
-          if (window.AndroidBridge && typeof window.AndroidBridge.showInterstitialAd === "function") {
-            window.AndroidBridge.showInterstitialAd();
-          }
+                    try {
+            if (window.AndroidBridge && typeof window.AndroidBridge.showInterstitialAd === "function") {
+              window.AndroidBridge.showInterstitialAd();
+            }
+          } catch (e) {}
         }, 600);
 
         startPostSyncTimer(180);
